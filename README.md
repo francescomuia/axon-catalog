@@ -15,6 +15,27 @@ Prima di compilare o avviare il progetto, la macchina di sviluppo deve disporre 
 > [!NOTE]
 > In dev e test Quarkus Dev Services avvia automaticamente un container PostgreSQL quando non è configurato un datasource esplicito. Il container runtime deve quindi essere disponibile anche per i test.
 
+## Confine del servizio (§3.1)
+
+Questo servizio è uno dei tre servizi di dominio di **Axon**. Il riferimento vincolante è il §3.1 ("Confini applicativi") e il §3.2 ("Comunicazione browser e ingress") del repository ombrello [`francescomuia/axon`](https://github.com/francescomuia/axon) (`docs/progettazione-tecnica-mvp.md`).
+
+Regole trasversali:
+
+- Ogni servizio è l'**unico proprietario del proprio schema PostgreSQL** (`axon_catalog`) con changelog Liquibase separato; le migrazioni devono essere compatibili con i rollout. Nessun accesso diretto al database di un altro servizio.
+- L'accesso ai dati di un altro dominio avviene solo tramite **contratti espliciti**: REST sincrone (letture/validazioni interattive) o eventi asincroni approvati (outbox transazionale, at-least-once, deduplica consumer su `eventId` — policy in §3.3).
+- Autenticazione service-to-service: **OAuth 2.0 client credentials** con identità macchina distinta per servizio e TLS. Il bearer token dell'utente non va mai inoltrato tra servizi.
+- Quarkus applica autorizzazione e regole di dominio **lato server** in ogni servizio; Angular non è autorità su permessi o transizioni.
+- Nessun segreto in questo repository, nelle immagini o nei log.
+
+- **Responsabilità:** macro-app, componenti, ambienti e configurazioni di catalogo; chiamate di amministrazione membership a Keycloak (gruppi specifici per macro-app, scoping per macro-app).
+- **Owner dei dati:** macro-app, componenti, ambienti, configurazioni di catalogo (schema `axon_catalog`).
+- **Interfacce:**
+  - REST sincrone per le letture authoritative richieste da `axon-release` alla creazione della Release; se `axon-catalog` non risponde, `axon-release` non salva una Release parziale.
+  - Eventi di modifica catalogo: solo verso consumer approvati, via outbox; nessuno previsto finché non sono identificati i consumer.
+  - Per la validazione JQL interattiva (gate T-08) richiede il supporto di `axon-integrations`.
+- **Fuori perimetro:** Release, snapshot, promozioni e audit correlato (`axon-release`); adapter GitLab/Jira/SMTP, token tecnici e reminder (`axon-integrations`); codice agnostico condiviso (`axon-common`).
+- **Ingress:** esposto su `api.axon.fmuiapps.com` con prefisso `/catalog/*` (path preservato, senza rewrite); gli endpoint interni non sono esposti dall'Ingress (§3.2).
+
 This project uses Quarkus, the Supersonic Subatomic Java Framework.
 
 If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.

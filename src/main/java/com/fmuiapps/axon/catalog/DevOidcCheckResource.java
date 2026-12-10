@@ -1,4 +1,4 @@
-package com.fmuiapps.axon.catalog; // Adegua per ogni servizio
+package com.fmuiapps.axon.catalog;
 
 import io.quarkus.arc.profile.IfBuildProfile;
 import io.quarkus.security.Authenticated;
